@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Education Prediction</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)),
+                        url('/static/images/background.jpg') no-repeat center center fixed;
+            background-size: cover;
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        .container {
+            max-width: 800px;
+            margin-top: 50px;
+        }
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .card-header {
+            background-color: #dc3545;
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+        }
+        .form-control {
+            border-radius: 10px;
+        }
+        .btn-primary {
+            border-radius: 10px;
+            padding: 10px 20px;
+        }
+        .result-card {
+            display: none;
+            margin-top: 20px;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .error-message {
+            display: none;
+            color: #dc3545;
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 10px;
+            background-color: #f8d7da;
+        }
+        .back-button {
+            margin-bottom: 20px;
+        }
+        .performance-meter {
+            width: 100%;
+            height: 20px;
+            background-color: #f0f0f0;
+            border-radius: 10px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+        .performance-bar {
+            height: 100%;
+            background-color: #28a745;
+            transition: width 1s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/" class="btn btn-outline-secondary back-button">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+        <div class="card">
+            <div class="card-header text-center">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h2>Student Performance Prediction</h2>
+                    <div class="d-flex align-items-center">
+                        <span class="text-white me-3" id="userName"></span>
+                        <a href="/logout" class="btn btn-outline-light">Logout</a>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <form id="predictionForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="study_hours" class="form-label">Study Hours per Week</label>
+                            <input type="number" class="form-control" id="study_hours" name="study_hours" step="0.5" required min="0">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="attendance" class="form-label">Attendance Rate (%)</label>
+                            <input type="number" class="form-control" id="attendance" name="attendance" required min="0" max="100">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="previous_grades" class="form-label">Previous Grades Average</label>
+                            <input type="number" class="form-control" id="previous_grades" name="previous_grades" step="0.1" required min="0" max="100">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="extracurricular" class="form-label">Extracurricular Activities (hours/week)</label>
+                            <input type="number" class="form-control" id="extracurricular" name="extracurricular" step="0.5" required min="0">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="sleep_hours" class="form-label">Average Sleep Hours</label>
+                            <input type="number" class="form-control" id="sleep_hours" name="sleep_hours" step="0.5" required min="0" max="24">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="stress_level" class="form-label">Stress Level (1-10)</label>
+                            <input type="number" class="form-control" id="stress_level" name="stress_level" required min="1" max="10">
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-primary">Predict Performance</button>
+                    </div>
+                </form>
+
+                <div class="loading">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Analyzing student data...</p>
+                </div>
+
+                <div class="error-message" id="errorMessage"></div>
+
+                <div class="result-card card">
+                    <div class="card-body">
+                        <h4 class="card-title">Performance Prediction</h4>
+                        <div class="performance-meter">
+                            <div class="performance-bar" id="performanceBar"></div>
+                        </div>
+                        <p class="card-text" id="predictionResult"></p>
+                        <p class="card-text" id="gradeResult"></p>
+                        <p class="card-text" id="recommendationsResult"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://kit.fontawesome.com/a076d05399.js"></script>
+    <script>
+        fetch('/get_user_info')
+            .then(response => response.json())
+            .then(data => {
+                if (data.name) {
+                    document.getElementById('userName').textContent = `Welcome, ${data.name}`;
+                }
+            })
+            .catch(error => console.error('Error fetching user info:', error));
+
+        document.getElementById('predictionForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Reset display states
+            document.querySelector('.loading').style.display = 'block';
+            document.querySelector('.result-card').style.display = 'none';
+            document.getElementById('errorMessage').style.display = 'none';
+            
+            // Collect form data
+            const formData = new FormData(this);
+            
+            // Send prediction request
+            fetch('/predict_education', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+            .then(response => {
+                if (response.status === 401) {
+                    // Redirect to login page if unauthorized
+                    window.location.href = '/login';
+                    return;
+                }
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.error || `Server error: ${response.status}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (!data || typeof data !== 'object') {
+                    throw new Error('Invalid response from server');
+                }
+                
+                // Hide loading spinner
+                document.querySelector('.loading').style.display = 'none';
+                
+                // Show results
+                const resultCard = document.querySelector('.result-card');
+                const performanceBar = document.getElementById('performanceBar');
+                
+                // Set performance bar width
+                performanceBar.style.width = `${data.performance_score}%`;
+                
+                document.getElementById('predictionResult').textContent = data.prediction;
+                document.getElementById('gradeResult').textContent = `Predicted Grade: ${data.predicted_grade}`;
+                document.getElementById('recommendationsResult').textContent = `Recommendations: ${data.recommendations}`;
+                
+                resultCard.style.display = 'block';
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                document.querySelector('.loading').style.display = 'none';
+                const errorMessage = document.getElementById('errorMessage');
+                errorMessage.textContent = error.message || 'An error occurred while making the prediction. Please try again.';
+                errorMessage.style.display = 'block';
+            });
+        });
+    </script>
+</body>
+</html> 

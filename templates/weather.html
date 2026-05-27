@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Forecast</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .container {
+            max-width: 800px;
+            margin-top: 50px;
+        }
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+        .card-header {
+            background-color: #0d6efd;
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+        }
+        .form-control {
+            border-radius: 10px;
+        }
+        .btn-primary {
+            border-radius: 10px;
+            padding: 10px 20px;
+        }
+        .weather-icon {
+            font-size: 2rem;
+            margin-right: 10px;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .error-message {
+            display: none;
+            color: #dc3545;
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 10px;
+            background-color: #f8d7da;
+        }
+        .back-button {
+            margin-bottom: 20px;
+        }
+        .weather-details {
+            display: none;
+        }
+        .temperature {
+            font-size: 2.5rem;
+            font-weight: bold;
+        }
+        .weather-info {
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/" class="btn btn-outline-secondary back-button">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+        <div class="card">
+            <div class="card-header text-center">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h2>Weather Forecast</h2>
+                    <div class="d-flex align-items-center">
+                        <span class="text-white me-3" id="userName"></span>
+                        <a href="/logout" class="btn btn-outline-light">Logout</a>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <form id="weatherForm">
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label for="location" class="form-label">Location</label>
+                            <input type="text" class="form-control" id="location" name="location" required placeholder="Enter city name">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="days" class="form-label">Forecast Days</label>
+                            <select class="form-control" id="days" name="days" required>
+                                <option value="1">Today</option>
+                                <option value="3">3 Days</option>
+                                <option value="5">5 Days</option>
+                                <option value="7">7 Days</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-primary">Get Weather</button>
+                    </div>
+                </form>
+
+                <div class="loading">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Fetching weather data...</p>
+                </div>
+
+                <div class="error-message" id="errorMessage"></div>
+
+                <div class="weather-details" id="weatherDetails">
+                    <div class="current-weather mb-4">
+                        <h3 class="text-center mb-3">Current Weather</h3>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="temperature" id="currentTemp"></div>
+                                <div class="weather-info" id="currentCondition"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="weather-info" id="humidity"></div>
+                                <div class="weather-info" id="windSpeed"></div>
+                                <div class="weather-info" id="precipitation"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="forecast">
+                        <h3 class="text-center mb-3">Forecast</h3>
+                        <div class="row" id="forecastDays"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Get user info
+            fetch('/get_user_info')
+                .then(response => response.json())
+                .then(data => {
+                    const userNameElement = document.getElementById('userName');
+                    if (userNameElement) {
+                        userNameElement.textContent = data.name || 'User';
+                    }
+                })
+                .catch(error => console.error('Error fetching user info:', error));
+
+            // Handle form submission
+            const weatherForm = document.getElementById('weatherForm');
+            if (weatherForm) {
+                weatherForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    
+                    // Show loading state
+                    const loadingElement = document.querySelector('.loading');
+                    const errorElement = document.getElementById('errorMessage');
+                    const weatherDetails = document.getElementById('weatherDetails');
+                    
+                    if (loadingElement) loadingElement.style.display = 'block';
+                    if (errorElement) errorElement.style.display = 'none';
+                    if (weatherDetails) weatherDetails.style.display = 'none';
+
+                    const formData = new FormData(this);
+                    
+                    fetch('/get_weather', {
+                        method: 'POST',
+                        body: formData
+                    })
+                    .then(response => {
+                        if (!response.ok) {
+                            return response.json().then(err => {
+                                throw new Error(err.message || 'Failed to fetch weather data');
+                            });
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (loadingElement) loadingElement.style.display = 'none';
+                        
+                        // Display current weather
+                        if (weatherDetails) {
+                            weatherDetails.style.display = 'block';
+                            
+                            // Update current weather
+                            const currentTemp = document.getElementById('currentTemp');
+                            const currentCondition = document.getElementById('currentCondition');
+                            const humidity = document.getElementById('humidity');
+                            const windSpeed = document.getElementById('windSpeed');
+                            const precipitation = document.getElementById('precipitation');
+                            
+                            if (currentTemp) currentTemp.textContent = data.current.temperature ? `${data.current.temperature}°F` : 'N/A';
+                            if (currentCondition) currentCondition.textContent = data.current.condition || 'N/A';
+                            if (humidity) humidity.textContent = data.current.humidity ? `Humidity: ${data.current.humidity}%` : 'Humidity: N/A';
+                            if (windSpeed) windSpeed.textContent = data.current.wind_speed ? `Wind Speed: ${data.current.wind_speed} mph` : 'Wind Speed: N/A';
+                            if (precipitation) precipitation.textContent = data.current.precipitation ? `Precipitation: ${data.current.precipitation} in` : 'Precipitation: N/A';
+                        }
+
+                        // Display forecast
+                        const forecastDays = document.getElementById('forecastDays');
+                        if (forecastDays) {
+                            forecastDays.innerHTML = '';
+                            
+                            // Group forecast by day
+                            const dailyForecast = {};
+                            data.forecast.forEach(period => {
+                                const date = new Date(period.date);
+                                const day = date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+                                
+                                if (!dailyForecast[day]) {
+                                    dailyForecast[day] = {
+                                        day: period,
+                                        night: null
+                                    };
+                                } else {
+                                    dailyForecast[day].night = period;
+                                }
+                            });
+
+                            // Display daily forecast
+                            Object.entries(dailyForecast).forEach(([day, periods]) => {
+                                const dayElement = document.createElement('div');
+                                dayElement.className = 'col-md-3 mb-3';
+                                dayElement.innerHTML = `
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <h5 class="card-title">${day}</h5>
+                                            <div class="day-period">
+                                                <div class="period-label">Day</div>
+                                                <div class="temperature">${periods.day.temperature}°F</div>
+                                                <div class="condition">${periods.day.condition}</div>
+                                            </div>
+                                            ${periods.night ? `
+                                            <div class="night-period">
+                                                <div class="period-label">Night</div>
+                                                <div class="temperature">${periods.night.temperature}°F</div>
+                                                <div class="condition">${periods.night.condition}</div>
+                                            </div>
+                                            ` : ''}
+                                        </div>
+                                    </div>
+                                `;
+                                forecastDays.appendChild(dayElement);
+                            });
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        if (loadingElement) loadingElement.style.display = 'none';
+                        if (errorElement) {
+                            errorElement.style.display = 'block';
+                            errorElement.textContent = error.message || 'An error occurred while fetching weather data';
+                        }
+                    });
+                });
+            }
+        });
+    </script>
+</body>
+</html> 

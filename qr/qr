@@ -1,0 +1,19 @@
+import qrcode
+
+# Direct image link paste karo (hosted URL)
+image_url = "https://i.ibb.co/abc123/certificate.jpg"
+
+# QR Code object banao
+qr = qrcode.QRCode(
+    version=1,
+    box_size=10,
+    border=4
+)
+qr.add_data(image_url)
+qr.make(fit=True)
+
+# QR image generate
+img = qr.make_image(fill="black", back_color="white")
+img.save("certificate_qr.png")
+
+print("QR Code ban gaya! File: certificate_qr.png")

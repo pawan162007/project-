@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Healthcare - Diabetes Risk Prediction</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-image: url('https://images.unsplash.com/photo-1579684385127-1ef15d508118?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.9);
+            z-index: -1;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+        }
+
+        .card {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-top: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .card-header {
+            background-color: #4CAF50;
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 1.5rem;
+        }
+
+        .form-control {
+            border-radius: 10px;
+            border: 1px solid #ddd;
+            padding: 0.75rem;
+        }
+
+        .form-control:focus {
+            border-color: #4CAF50;
+            box-shadow: 0 0 0 0.2rem rgba(76, 175, 80, 0.25);
+        }
+
+        .btn-primary {
+            background-color: #4CAF50;
+            border-color: #4CAF50;
+            border-radius: 10px;
+            padding: 0.75rem 1.5rem;
+        }
+
+        .btn-primary:hover {
+            background-color: #45a049;
+            border-color: #45a049;
+        }
+
+        .result-card {
+            display: none;
+            margin-top: 2rem;
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 2rem 0;
+        }
+
+        .error-message {
+            display: none;
+            color: #dc3545;
+            margin: 1rem 0;
+            padding: 1rem;
+            border-radius: 10px;
+            background-color: #f8d7da;
+        }
+
+        .back-button {
+            margin-bottom: 2rem;
+            background-color: #6c757d;
+            border-color: #6c757d;
+            border-radius: 10px;
+            padding: 0.75rem 1.5rem;
+        }
+
+        .back-button:hover {
+            background-color: #5a6268;
+            border-color: #545b62;
+        }
+
+        .form-label {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .input-group-text {
+            background-color: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .health-icon {
+            font-size: 1.2rem;
+            margin-right: 0.5rem;
+            color: #4CAF50;
+        }
+
+        .risk-level {
+            padding: 1rem;
+            border-radius: 10px;
+            margin-bottom: 1.5rem;
+        }
+        
+        .recommendations {
+            padding: 1rem;
+            border-radius: 10px;
+        }
+        
+        .list-group-item {
+            border: none;
+            padding: 0.5rem 0;
+            color: #333;
+        }
+        
+        .border-warning {
+            border-color: #ffc107 !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/" class="btn btn-outline-secondary back-button">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+        <div class="card">
+            <div class="card-header text-center">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h2>Diabetes Risk Prediction</h2>
+                    <div class="d-flex align-items-center">
+                        <span class="text-white me-3" id="userName"></span>
+                        <a href="/logout" class="btn btn-outline-light">Logout</a>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <form id="predictionForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="pregnancies" class="form-label">
+                                <i class="fas fa-baby health-icon"></i>Number of Pregnancies
+                            </label>
+                            <input type="number" class="form-control" id="pregnancies" name="pregnancies" required min="0">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="glucose" class="form-label">
+                                <i class="fas fa-tint health-icon"></i>Glucose Level (mg/dL)
+                            </label>
+                            <input type="number" class="form-control" id="glucose" name="glucose" required min="0">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="blood_pressure" class="form-label">
+                                <i class="fas fa-heartbeat health-icon"></i>Blood Pressure (mm Hg)
+                            </label>
+                            <input type="number" class="form-control" id="blood_pressure" name="blood_pressure" required min="0">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="skin_thickness" class="form-label">
+                                <i class="fas fa-ruler health-icon"></i>Skin Thickness (mm)
+                            </label>
+                            <input type="number" class="form-control" id="skin_thickness" name="skin_thickness" required min="0">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="insulin" class="form-label">
+                                <i class="fas fa-syringe health-icon"></i>Insulin Level (mu U/ml)
+                            </label>
+                            <input type="number" class="form-control" id="insulin" name="insulin" required min="0">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="bmi" class="form-label">
+                                <i class="fas fa-weight health-icon"></i>BMI (kg/m²)
+                            </label>
+                            <input type="number" class="form-control" id="bmi" name="bmi" step="0.1" required min="0">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="dpf" class="form-label">
+                                <i class="fas fa-dna health-icon"></i>Diabetes Pedigree Function
+                            </label>
+                            <input type="number" class="form-control" id="dpf" name="dpf" step="0.001" required min="0">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="age" class="form-label">
+                                <i class="fas fa-user health-icon"></i>Age (years)
+                            </label>
+                            <input type="number" class="form-control" id="age" name="age" required min="0">
+                        </div>
+                    </div>
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-primary">Predict Risk</button>
+                    </div>
+                </form>
+                
+                <div class="loading">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Analyzing health data...</p>
+                </div>
+                
+                <div class="error-message" id="errorMessage"></div>
+                
+                <div class="result-card card">
+                    <div class="card-body">
+                        <h4 class="card-title">Prediction Results</h4>
+                        <div class="risk-level mb-3">
+                            <h5 class="mb-2">Risk Assessment</h5>
+                            <p class="card-text" id="predictionResult"></p>
+                            <p class="card-text" id="confidenceResult"></p>
+                        </div>
+                        <div class="recommendations">
+                            <h5 class="mb-2">Recommendations</h5>
+                            <ul class="list-group list-group-flush" id="recommendationsList"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://kit.fontawesome.com/a076d05399.js"></script>
+    <script>
+        fetch('/get_user_info')
+            .then(response => response.json())
+            .then(data => {
+                if (data.name) {
+                    document.getElementById('userName').textContent = `Welcome, ${data.name}`;
+                }
+            })
+            .catch(error => console.error('Error fetching user info:', error));
+
+        document.getElementById('predictionForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Reset display states
+            document.querySelector('.loading').style.display = 'block';
+            document.querySelector('.result-card').style.display = 'none';
+            document.getElementById('errorMessage').style.display = 'none';
+
+            // Collect form data
+            const formData = new FormData(this);
+            
+            // Send prediction request
+            fetch('/predict', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.error || `Server error: ${response.status}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (!data || typeof data !== 'object') {
+                    throw new Error('Invalid response from server');
+                }
+                
+                // Hide loading spinner
+                document.querySelector('.loading').style.display = 'none';
+                
+                // Show results
+                const resultCard = document.querySelector('.result-card');
+                document.getElementById('predictionResult').textContent = data.prediction;
+                document.getElementById('confidenceResult').textContent = `Confidence: ${data.probability}`;
+                
+                // Clear previous recommendations
+                const recommendationsList = document.getElementById('recommendationsList');
+                recommendationsList.innerHTML = '';
+                
+                // Add new recommendations
+                data.recommendations.forEach(recommendation => {
+                    const li = document.createElement('li');
+                    li.className = 'list-group-item';
+                    li.textContent = recommendation;
+                    recommendationsList.appendChild(li);
+                });
+                
+                // Add appropriate styling based on risk level
+                if (data.prediction.includes('Very High') || data.prediction.includes('High')) {
+                    resultCard.classList.add('border-danger');
+                    resultCard.classList.remove('border-success', 'border-warning');
+                } else if (data.prediction.includes('Moderate')) {
+                    resultCard.classList.add('border-warning');
+                    resultCard.classList.remove('border-success', 'border-danger');
+                } else {
+                    resultCard.classList.add('border-success');
+                    resultCard.classList.remove('border-danger', 'border-warning');
+                }
+                
+                resultCard.style.display = 'block';
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                document.querySelector('.loading').style.display = 'none';
+                const errorMessage = document.getElementById('errorMessage');
+                errorMessage.textContent = error.message || 'An error occurred while making the prediction. Please try again.';
+                errorMessage.style.display = 'block';
+            });
+        });
+    </script>
+</body>
+</html> 

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Market Prediction - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px;
+        }
+        .error-message {
+            display: none;
+            color: red;
+            margin: 10px 0;
+        }
+        .stock-card {
+            margin-top: 20px;
+        }
+        .price-change {
+            font-weight: bold;
+        }
+        .price-change.positive {
+            color: green;
+        }
+        .price-change.negative {
+            color: red;
+        }
+        .prediction {
+            font-size: 1.2em;
+            margin: 10px 0;
+        }
+        .prediction.bullish {
+            color: green;
+        }
+        .prediction.bearish {
+            color: red;
+        }
+        .prediction.neutral {
+            color: orange;
+        }
+        .historical-data {
+            margin-top: 20px;
+        }
+        .chart-container {
+            margin-top: 20px;
+            height: 400px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-md-12">
+                <h2>Stock Market Prediction</h2>
+                <div class="card">
+                    <div class="card-body">
+                        <form id="stockForm">
+                            <div class="mb-3">
+                                <label for="symbol" class="form-label">Stock Symbol</label>
+                                <input type="text" class="form-control" id="symbol" name="symbol" required 
+                                       placeholder="Enter stock symbol (e.g., NIFTY, SENSEX, BANKNIFTY, AAPL, MSFT)">
+                                <div class="form-text">
+                                    Popular Indian Indices: NIFTY, SENSEX, BANKNIFTY, NIFTYIT, NIFTYMIDCAP, NIFTYSMALLCAP
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="days" class="form-label">Number of Days</label>
+                                <select class="form-select" id="days" name="days">
+                                    <option value="5">5 days</option>
+                                    <option value="10">10 days</option>
+                                    <option value="20">20 days</option>
+                                    <option value="30">30 days</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Get Prediction</button>
+                        </form>
+                        
+                        <div class="loading">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p>Fetching stock data...</p>
+                        </div>
+                        
+                        <div class="error-message" id="errorMessage"></div>
+                        
+                        <div class="stock-card" id="stockResult" style="display: none;">
+                            <h3 id="stockSymbol"></h3>
+                            <div class="current-price">
+                                Current Price: $<span id="currentPrice"></span>
+                                <span class="price-change" id="priceChange"></span>
+                            </div>
+                            <div class="prediction" id="prediction"></div>
+                            <div class="moving-average">
+                                Moving Average: $<span id="movingAverage"></span>
+                            </div>
+                            
+                            <div class="historical-data">
+                                <h4>Historical Data</h4>
+                                <div class="table-responsive">
+                                    <table class="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>Date</th>
+                                                <th>Open</th>
+                                                <th>High</th>
+                                                <th>Low</th>
+                                                <th>Close</th>
+                                                <th>Volume</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="historicalData">
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const stockForm = document.getElementById('stockForm');
+            const loadingElement = document.querySelector('.loading');
+            const errorElement = document.getElementById('errorMessage');
+            const stockResult = document.getElementById('stockResult');
+
+            if (stockForm) {
+                stockForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    
+                    // Show loading state
+                    if (loadingElement) loadingElement.style.display = 'block';
+                    if (errorElement) errorElement.style.display = 'none';
+                    if (stockResult) stockResult.style.display = 'none';
+
+                    const formData = new FormData(this);
+                    
+                    fetch('/predict_stock', {
+                        method: 'POST',
+                        body: formData
+                    })
+                    .then(response => {
+                        if (!response.ok) {
+                            return response.json().then(err => {
+                                throw new Error(err.message || 'Failed to fetch stock data');
+                            });
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (loadingElement) loadingElement.style.display = 'none';
+                        
+                        // Update stock information
+                        document.getElementById('stockSymbol').textContent = data.symbol;
+                        document.getElementById('currentPrice').textContent = data.current_price.toFixed(2);
+                        
+                        const priceChange = document.getElementById('priceChange');
+                        priceChange.textContent = `(${data.price_change > 0 ? '+' : ''}${data.price_change.toFixed(2)}%)`;
+                        priceChange.className = `price-change ${data.price_change >= 0 ? 'positive' : 'negative'}`;
+                        
+                        const prediction = document.getElementById('prediction');
+                        prediction.textContent = `Prediction: ${data.prediction}`;
+                        prediction.className = `prediction ${data.prediction.toLowerCase()}`;
+                        
+                        document.getElementById('movingAverage').textContent = data.moving_average.toFixed(2);
+                        
+                        // Update historical data table
+                        const historicalData = document.getElementById('historicalData');
+                        historicalData.innerHTML = '';
+                        
+                        data.historical_data.forEach(day => {
+                            const row = document.createElement('tr');
+                            row.innerHTML = `
+                                <td>${day.date}</td>
+                                <td>$${day.open.toFixed(2)}</td>
+                                <td>$${day.high.toFixed(2)}</td>
+                                <td>$${day.low.toFixed(2)}</td>
+                                <td>$${day.close.toFixed(2)}</td>
+                                <td>${day.volume.toLocaleString()}</td>
+                            `;
+                            historicalData.appendChild(row);
+                        });
+                        
+                        if (stockResult) stockResult.style.display = 'block';
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        if (loadingElement) loadingElement.style.display = 'none';
+                        if (errorElement) {
+                            errorElement.style.display = 'block';
+                            errorElement.textContent = error.message || 'An error occurred while fetching stock data';
+                        }
+                    });
+                });
+            }
+        });
+    </script>
+</body>
+</html> 
